@@ -225,14 +225,16 @@ static void find_dialog(struct gui_window *gw, struct browser_window *bw)
 	DialogRef d = GetNewDialog(128, NULL, (WindowRef)-1);
 	ModalFilterUPP filter;
 	ControlRef c;
-	short item = 0;
+	Handle h;
+	Rect box;
+	short item = 0, kind;
 
 	if (d == NULL)
 		return;
 	SetDialogDefaultItem(d, FIND_OK);
 	SetDialogCancelItem(d, FIND_CANCEL);
-	GetDialogItemAsControl(d, FIND_TEXT, &c);
-	SetDialogItemText((Handle)c, find_text);
+	GetDialogItem(d, FIND_TEXT, &kind, &h, &box);
+	SetDialogItemText(h, find_text);
 	SelectDialogItemText(d, FIND_TEXT, 0, 32767);
 	GetDialogItemAsControl(d, FIND_CASE, &c);
 	SetControlValue(c, find_case);
@@ -247,8 +249,8 @@ static void find_dialog(struct gui_window *gw, struct browser_window *bw)
 	}
 	DisposeModalFilterUPP(filter);
 	if (item == FIND_OK) {
-		GetDialogItemAsControl(d, FIND_TEXT, &c);
-		GetDialogItemText((Handle)c, find_text);
+		GetDialogItem(d, FIND_TEXT, &kind, &h, &box);
+		GetDialogItemText(h, find_text);
 		GetDialogItemAsControl(d, FIND_CASE, &c);
 		find_case = GetControlValue(c) != 0;
 	}
@@ -522,6 +524,7 @@ int main(int argc, char **argv)
 	char *log_argv[] = { "NetSurf", "-V", "NetSurf Log", NULL };
 	int log_argc = 3;
 	EventRecord ev;
+	UInt32 last_flush;
 	nserror err;
 	int wait;
 
@@ -548,7 +551,7 @@ int main(int argc, char **argv)
 		return 1;
 	}
 	browser_set_dpi(96);
-	/* 32-bit GWorld byte order; CopyDeepMask takes straight alpha */
+	/* 32-bit GWorld byte order, straight alpha */
 	bitmap_set_format(&(bitmap_fmt_t) {
 		.layout = BITMAP_LAYOUT_A8R8G8B8,
 		.pma = false,
@@ -558,6 +561,7 @@ int main(int argc, char **argv)
 
 	new_window(nsoption_charp(homepage_url));
 
+	last_flush = TickCount();
 	while (!os9_quit) {
 		wait = os9_schedule_run();
 		if (wait < 0 || wait > 6)
@@ -566,6 +570,11 @@ int main(int argc, char **argv)
 			handle_event(&ev);
 		else
 			handle_event(&ev);	/* null event */
+		/* keep the log file current on disk */
+		if (TickCount() - last_flush > 60) {
+			fflush(NULL);
+			last_flush = TickCount();
+		}
 	}
 
 	netsurf_exit();
