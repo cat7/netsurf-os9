@@ -88,6 +88,8 @@ struct http_fetch {
 	bool aborted;
 	bool locked;
 	bool started;
+	OSErr start_err;		/* macTLS error from New/Start */
+	int last_state;			/* last logged OSTLSState */
 
 	char host[256];
 	unsigned short port;
@@ -346,7 +348,7 @@ static bool http_start(void *vf)
 	OSTLSConfig cfg;
 
 	if (g_ostls_ot_context == NULL)
-		return false;
+		f->start_err = kOSTLSAsync_OTConfigFail;
 
 	memset(&cfg, 0, sizeof(cfg));
 	cfg.host = f->host;
@@ -354,13 +356,15 @@ static bool http_start(void *vf)
 	cfg.port = f->port;
 	cfg.plain = !f->https;
 	cfg.user_refcon = f;
-	if (OSTLS_New(&f->conn, &cfg) != noErr)
-		return false;
-	if (OSTLS_Start(f->conn) != noErr) {
-		OSTLS_Dispose(f->conn);
-		f->conn = NULL;
-		return false;
-	}
+	/* a failure is reported by the first poll; returning false would
+	 * make the core retry the fetch for ever */
+	if (f->start_err == noErr)
+		f->start_err = OSTLS_New(&f->conn, &cfg);
+	if (f->start_err == noErr)
+		f->start_err = OSTLS_Start(f->conn);
+	if (f->start_err != noErr)
+		NSLOG(netsurf, INFO, "%s: macTLS start failed: %d",
+			nsurl_access(f->url), f->start_err);
 	f->started = true;
 	f->last_activity = TickCount();
 	f->next = fetch_list;
@@ -710,10 +714,27 @@ static bool http_step(struct http_fetch *f)
 	size_t budget = POLL_BUDGET;
 	bool progress = true;
 
+	if (f->start_err != noErr && !f->aborted && f->state != HS_DONE) {
+		char text[160];
+		if (f->start_err == kOSTLSAsync_ClockBefore2000)
+			snprintf(text, sizeof(text), "The clock of this Mac is "
+				"wrong; set the date to connect to %s.", f->host);
+		else
+			snprintf(text, sizeof(text), "Could not open a network "
+				"connection to %s (error %d).", f->host,
+				f->start_err);
+		send_error(f, text);
+	}
+
 	while (progress && budget > 0 && !f->aborted && f->state != HS_DONE) {
 		progress = false;
 		OSTLS_Pump(f->conn, 16, &ev);
 		st = OSTLS_GetState(f->conn);
+		if ((int)st != f->last_state) {
+			NSLOG(netsurf, INFO, "%s: connection state %d",
+				nsurl_access(f->url), (int)st);
+			f->last_state = (int)st;
+		}
 
 		if (st == kOSTLSStateOpen && f->request_sent < f->request_len) {
 			OSTLS_Write(f->conn, f->request + f->request_sent,
@@ -804,6 +825,7 @@ nserror os9_http_register(void)
 	}
 	g_ostls_ot_context = ot_context;
 	OSTLS_LoadSeed();
+	NSLOG(netsurf, INFO, "Open Transport ready");
 
 	if (lwc_intern_string("http", 4, &scheme) != lwc_error_ok)
 		return NSERROR_NOMEM;

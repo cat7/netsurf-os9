@@ -25,6 +25,7 @@
 #include <string.h>
 
 #include "utils/errors.h"
+#include "utils/log.h"
 #include "utils/nsurl.h"
 #include "utils/messages.h"
 #include "netsurf/browser_window.h"
@@ -80,6 +81,23 @@ struct gui_window *os9_window_front(void)
 struct browser_window *os9_window_bw(struct gui_window *gw)
 {
 	return gw->bw;
+}
+
+/* Screen to window-local coordinates (the port origin is never moved) */
+static void global_to_local(struct gui_window *gw, Point *p)
+{
+	Rect r;
+
+	GetWindowBounds(gw->win, kWindowContentRgn, &r);
+	p->h -= r.left;
+	p->v -= r.top;
+}
+
+/* Mouse position in window-local coordinates */
+static void mouse_local(struct gui_window *gw, Point *p)
+{
+	GetGlobalMouse(p);
+	global_to_local(gw, p);
 }
 
 /* Content area in window-local coordinates */
@@ -437,7 +455,7 @@ static void content_click(struct gui_window *gw, EventRecord *ev, Point local)
 	browser_window_mouse_click(gw->bw, BROWSER_MOUSE_PRESS_1 | mods, x, y);
 
 	while (StillDown()) {
-		GetMouse(&p);
+		mouse_local(gw, &p);
 		if (!dragging && (abs(p.h - start.h) > DRAG_SLOP ||
 				abs(p.v - start.v) > DRAG_SLOP)) {
 			dragging = true;
@@ -472,12 +490,18 @@ void os9_window_click(struct gui_window *gw, EventRecord *ev)
 
 	GetPort(&old);
 	SetPortWindowPort(gw->win);
-	GlobalToLocal(&local);
+	global_to_local(gw, &local);
 	content_rect(gw, &cr);
 
+	c = FindControlUnderMouse(local, gw->win, &part);
+	NSLOG(netsurf, INFO, "click %d,%d content %d,%d-%d,%d control %s part %d",
+		local.h, local.v, cr.left, cr.top, cr.right, cr.bottom,
+		c == NULL ? "none" : c == gw->url ? "url" :
+		c == gw->back ? "back" : c == gw->forward ? "forward" :
+		c == gw->reload ? "reload" : "scroll", part);
 	if (PtInRect(local, &cr)) {
 		content_click(gw, ev, local);
-	} else if ((c = FindControlUnderMouse(local, gw->win, &part)) != NULL) {
+	} else if (c != NULL) {
 		if (c == gw->url) {
 			SetKeyboardFocus(gw->win, gw->url, kControlEditTextPart);
 			gw->url_focus = true;
@@ -615,7 +639,7 @@ void os9_window_mouse_track(void)
 		return;
 	GetPort(&old);
 	SetPortWindowPort(gw->win);
-	GetMouse(&p);
+	mouse_local(gw, &p);
 	content_rect(gw, &cr);
 	if (PtInRect(p, &cr))
 		browser_window_mouse_track(gw->bw, 0,
