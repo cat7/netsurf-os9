@@ -72,6 +72,7 @@ struct browser_window *os9_window_bw(struct gui_window *gw);
 enum os9_edit { OS9_EDIT_CUT, OS9_EDIT_COPY, OS9_EDIT_PASTE, OS9_EDIT_CLEAR,
 	OS9_EDIT_SELECT_ALL };
 void os9_window_edit(struct gui_window *gw, enum os9_edit op);
+void os9_window_status(struct gui_window *gw, const char *text);
 
 /* macroman.c: UTF-8 <-> Mac Roman. offsets[i] is the UTF-8 byte offset
  * of Mac Roman character i (offsets[n] == utf8 length). */

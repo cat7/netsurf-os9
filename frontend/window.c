@@ -994,6 +994,11 @@ static void gui_window_set_status(struct gui_window *gw, const char *text)
 	SetPort(old);
 }
 
+void os9_window_status(struct gui_window *gw, const char *text)
+{
+	gui_window_set_status(gw, text);
+}
+
 /* Pop up the options of a <select> at the mouse */
 static void gui_window_select_menu(struct gui_window *gw,
 		struct form_control *control)

@@ -41,6 +41,7 @@
 #include "netsurf/keypress.h"
 #include "desktop/searchweb.h"
 #include "desktop/search.h"
+#include "netsurf/search.h"
 #include "desktop/browser_history.h"
 
 #include "os9/os9.h"
@@ -176,7 +177,34 @@ static pascal Boolean find_filter(DialogRef d, EventRecord *ev, short *item)
 	return done;
 }
 
-static void find_run(struct browser_window *bw)
+static void search_status(bool found, void *p)
+{
+	NSLOG(netsurf, INFO, "find: %s", found ? "found" : "not found");
+	if (p != NULL)
+		os9_window_status(p, found ? "Found" : "Not found");
+}
+
+static void search_nop(bool active, void *p)
+{
+	(void)active;
+	(void)p;
+}
+
+static void search_recent(const char *string, void *p)
+{
+	(void)string;
+	(void)p;
+}
+
+static struct gui_search_table search_table = {
+	.status = search_status,
+	.hourglass = search_nop,
+	.add_recent = search_recent,
+	.forward_state = search_nop,
+	.back_state = search_nop,
+};
+
+static void find_run(struct gui_window *gw, struct browser_window *bw)
 {
 	char utf8[256 * 3 + 1];
 	size_t n;
@@ -186,12 +214,13 @@ static void find_run(struct browser_window *bw)
 	n = os9_macroman_to_utf8((const char *)find_text + 1, find_text[0],
 		utf8);
 	utf8[n] = '\0';
-	browser_window_search(bw, NULL, SEARCH_FLAG_FORWARDS |
+	NSLOG(netsurf, INFO, "find: '%s' case %d", utf8, find_case);
+	browser_window_search(bw, gw, SEARCH_FLAG_FORWARDS |
 		SEARCH_FLAG_SHOWALL |
 		(find_case ? SEARCH_FLAG_CASE_SENSITIVE : 0), utf8);
 }
 
-static void find_dialog(struct browser_window *bw)
+static void find_dialog(struct gui_window *gw, struct browser_window *bw)
 {
 	DialogRef d = GetNewDialog(128, NULL, (WindowRef)-1);
 	ModalFilterUPP filter;
@@ -225,7 +254,7 @@ static void find_dialog(struct browser_window *bw)
 	}
 	DisposeDialog(d);
 	if (item == FIND_OK)
-		find_run(bw);
+		find_run(gw, bw);
 }
 
 static void menu_command(long mc)
@@ -282,11 +311,11 @@ static void menu_command(long mc)
 			break;
 		case EDIT_FIND:
 			if (bw != NULL)
-				find_dialog(bw);
+				find_dialog(gw, bw);
 			break;
 		case EDIT_FIND_AGAIN:
 			if (bw != NULL)
-				find_run(bw);
+				find_run(gw, bw);
 			break;
 		}
 		break;
@@ -488,6 +517,7 @@ int main(int argc, char **argv)
 		.utf8 = os9_utf8_table,
 		.clipboard = os9_clipboard_table,
 		.download = os9_download_table,
+		.search = &search_table,
 	};
 	char *log_argv[] = { "NetSurf", "-V", "NetSurf Log", NULL };
 	int log_argc = 3;
