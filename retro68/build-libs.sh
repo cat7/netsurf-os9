@@ -30,7 +30,7 @@ build_mactls() {
 		o="$1/obj/$(echo "{}" | tr / _ | sed "s/^\.\._//").o"
 		"$2/powerpc-apple-macos-gcc" $3 -std=gnu99 -D__RETRO68__=1 \
 			-include "$1/os9/ostls_cw8_prefix.h" -I"$1/os9" \
-			-I"$1/bearssl/inc" -I"$1/bearssl/src" -w \
+			-I"$1/bearssl/inc" -I"$1/bearssl/src" -Wno-error \
 			-c "$1/os9/{}" -o "$o"' _ "$d" "$TC" "$CFLAGS_T"
 	rm -f "$PREFIX/lib/libmactls.a"
 	"$TC/powerpc-apple-macos-ar" rcs "$PREFIX/lib/libmactls.a" "$d"/obj/*.o

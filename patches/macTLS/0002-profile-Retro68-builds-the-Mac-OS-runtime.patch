@@ -1,0 +1,23 @@
+--- a/os9/macsurf_runtime_profile.h
++++ b/os9/macsurf_runtime_profile.h
+@@ -32,8 +32,8 @@
+ #elif defined(__RETRO68__)
+ #define MACSURF_COMPILER_CODEWARRIOR 0
+ #define MACSURF_COMPILER_MACMAKE_GCC 0
+-#define MACSURF_CLASSIC_RUNTIME 0
+-#define MACSURF_RETRO68_PREFLIGHT 1
++#define MACSURF_CLASSIC_RUNTIME 1
++#define MACSURF_RETRO68_PREFLIGHT 0
+ #define MACSURF_HOST_STUB_BUILD 0
+ #elif defined(__linux__) || defined(__APPLE__) || defined(_WIN32)
+ #define MACSURF_COMPILER_CODEWARRIOR 0
+--- a/os9/ostls_async.c
++++ b/os9/ostls_async.c
+@@ -38,6 +38,7 @@
+ #include <Files.h>
+ #include <OpenTransport.h>
+ #include <OpenTptInternet.h>
++#include <Threads.h>          /* YieldToAnyThread */
+ extern OTClientContextPtr g_ostls_ot_context;
+ #else
+ /*
