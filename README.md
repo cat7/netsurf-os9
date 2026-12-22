@@ -1,16 +1,27 @@
 # NetSurf for Mac OS 9
 
-A Carbon frontend for upstream [NetSurf](https://www.netsurf-browser.org/),
-built with [Retro68](https://github.com/autc04/Retro68).
+A Carbon frontend for the upstream NetSurf browser engine, built with
+Retro68 for PowerPC Mac OS 9.
 
-Upstream sources are git submodules under `upstream/`, unmodified.
-Portability fixes that upstream lacks are patch files under `patches/<library>/`,
-applied to a copy of the library at build time.
+The NetSurf sources and libraries are unmodified git submodules under
+`upstream/`. The few changes they need are in `patches/<project>/`, applied
+to a copy of each at build time. The frontend lives in `frontend/` and is
+copied into NetSurf's tree as `frontends/os9`.
 
 ## Building
 
-Inside the Retro68 container (with `gperf` installed), from the repository root:
+Inside the Retro68 container (ghcr.io/autc04/retro68), with Universal
+Interfaces installed and gperf and pkg-config available, from the
+repository root:
 
     retro68/build-libs.sh
+    retro68/build-netsurf.sh
 
-builds the NetSurf libraries into `build/prefix`.
+The application is written to `build/NetSurf.bin` (MacBinary),
+`build/NetSurf.dsk` (HFS disk image) and `build/mac/` (data fork with
+`.rsrc`/`.finf` sidecars, for a shared folder).
+
+## Status
+
+Pages are laid out and drawn with QuickDraw; built-in pages (about:,
+resource:) work. There is no network fetcher yet, and no JavaScript.

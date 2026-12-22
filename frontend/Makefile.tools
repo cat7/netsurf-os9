@@ -1,0 +1,10 @@
+# -*- mode: makefile-gmake -*-
+##
+## tool setup for the Mac OS 9 target (Retro68)
+##
+
+RETRO68 ?= /Retro68-build/toolchain
+CC := $(RETRO68)/bin/powerpc-apple-macos-gcc
+CXX := $(RETRO68)/bin/powerpc-apple-macos-g++
+PKG_CONFIG := pkg-config
+CCACHE :=

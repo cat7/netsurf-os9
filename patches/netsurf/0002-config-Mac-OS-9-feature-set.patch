@@ -1,0 +1,34 @@
+--- a/utils/config.h
++++ b/utils/config.h
+@@ -175,6 +175,22 @@
+ #define HAVE_EXECINFO
+ #endif
+ 
++/* Mac OS 9 (Retro68 newlib) */
++#if defined(nsos9)
++#undef HAVE_INETATON
++#undef HAVE_INETPTON
++#undef HAVE_UTSNAME
++#undef HAVE_REALPATH
++#undef HAVE_MKDIR
++#undef HAVE_SIGPIPE
++#undef HAVE_MMAP
++#undef HAVE_SCANDIR
++#undef HAVE_DIRFD
++#undef HAVE_UNLINKAT
++#undef HAVE_FSTATAT
++#undef HAVE_REGEX
++#endif
++
+ /* This section toggles build options on and off.
+  * Simply undefine a symbol to turn the relevant feature off.
+  *
+@@ -195,6 +211,8 @@
+     	/* Not even BONE has it. */
+     	#define NO_IPV6 1
+     #endif
++#elif defined(nsos9)
++    /* no mmap() */
+ #else
+     /* We're likely to have a working mmap() */
+     #define WITH_MMAP

@@ -1,0 +1,24 @@
+# ----------------------------------------------------------------------------
+# Mac OS 9 target options
+# ----------------------------------------------------------------------------
+
+CFLAGS += -O2
+
+# Not (yet) available for Mac OS 9
+NETSURF_USE_CURL := NO
+NETSURF_USE_OPENSSL := NO
+NETSURF_USE_JPEG := NO
+NETSURF_USE_JPEGXL := NO
+NETSURF_USE_PNG := NO
+NETSURF_USE_WEBP := NO
+NETSURF_USE_DUKTAPE := NO
+NETSURF_USE_NSSVG := NO
+NETSURF_USE_ROSPRITE := NO
+NETSURF_USE_NSPSL := NO
+NETSURF_USE_HARU_PDF := NO
+NETSURF_USE_VIDEO := NO
+
+# iconv is provided by the frontend (Text Encoding Converter)
+NETSURF_USE_LIBICONV_PLUG := YES
+
+NETSURF_HOMEPAGE := about:welcome

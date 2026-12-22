@@ -34,3 +34,6 @@
 [submodule "upstream/buildsystem"]
 	path = upstream/buildsystem
 	url = https://github.com/netsurf-browser/buildsystem.git
+[submodule "upstream/zlib"]
+	path = upstream/zlib
+	url = https://github.com/madler/zlib.git

@@ -13,7 +13,7 @@ JOBS=${JOBS:-3}
 
 CFLAGS_T="-mcpu=750 -O2 -ffunction-sections -fdata-sections -fno-strict-aliasing -Wno-error=incompatible-pointer-types -I$PREFIX/include -I$ROOT/retro68/include"
 
-LIBS="${*:-libwapcaplet libparserutils libhubbub libdom libcss libnsutils libnslog libutf8proc libnsgif libnsbmp}"
+LIBS="${*:-zlib libwapcaplet libparserutils libhubbub libdom libcss libnsutils libnslog libutf8proc libnsgif libnsbmp}"
 
 mkdir -p "$PREFIX" "$SRC"
 for lib in $LIBS; do
@@ -23,6 +23,14 @@ for lib in $LIBS; do
 	for p in "$ROOT"/patches/"$lib"/*.patch; do
 		[ -f "$p" ] && patch -s -d "$SRC/$lib" -p1 < "$p"
 	done
+	if [ "$lib" = zlib ]; then
+		(cd "$SRC/zlib" &&
+		 CC="$TC/powerpc-apple-macos-gcc" AR="$TC/powerpc-apple-macos-ar" \
+		 RANLIB="$TC/powerpc-apple-macos-ranlib" CFLAGS="$CFLAGS_T" \
+		 ./configure --static --prefix="$PREFIX" >/dev/null &&
+		 make -j"$JOBS" libz.a >/dev/null && make install >/dev/null)
+		continue
+	fi
 	EXTRA=
 	case $lib in
 	libdom) EXTRA="WITH_EXPAT_BINDING=no" ;;	# XML binding only needed for SVG
