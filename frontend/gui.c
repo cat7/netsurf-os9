@@ -40,6 +40,7 @@
 #include "netsurf/utf8.h"
 #include "netsurf/keypress.h"
 #include "desktop/searchweb.h"
+#include "desktop/search.h"
 #include "desktop/browser_history.h"
 
 #include "os9/os9.h"
@@ -54,7 +55,7 @@ enum {
 enum { APPLE_ABOUT = 1 };
 enum { FILE_NEW = 1, FILE_OPEN_LOCATION, FILE_CLOSE = 4, FILE_QUIT = 6 };
 enum { EDIT_UNDO = 1, EDIT_CUT = 3, EDIT_COPY, EDIT_PASTE, EDIT_CLEAR,
-	EDIT_SELECT_ALL = 8 };
+	EDIT_SELECT_ALL = 8, EDIT_FIND = 10, EDIT_FIND_AGAIN };
 enum { GO_BACK = 1, GO_FORWARD, GO_RELOAD = 4, GO_STOP, GO_HOME = 7 };
 
 bool os9_quit;
@@ -130,7 +131,7 @@ static void setup_menus(void)
 	InsertMenu(m, 0);
 
 	m = NewMenu(MENU_EDIT, "\pEdit");
-	AppendMenu(m, "\p(Undo/Z;(-;Cut/X;Copy/C;Paste/V;Clear;(-;Select All/A");
+	AppendMenu(m, "\p(Undo/Z;(-;Cut/X;Copy/C;Paste/V;Clear;(-;Select All/A;(-;Find\311/F;Find Again/G");
 	InsertMenu(m, 0);
 
 	m = NewMenu(MENU_GO, "\pGo");
@@ -154,6 +155,77 @@ static void about_box(void)
 		"\pBuilt on the upstream NetSurf engine. "
 		"NetSurf is free software, licensed under the GNU GPL v2.",
 		&p, &item);
+}
+
+enum { FIND_OK = 1, FIND_CANCEL, FIND_LABEL, FIND_TEXT, FIND_CASE };
+static Str255 find_text;
+static bool find_case;
+
+static pascal Boolean find_filter(DialogRef d, EventRecord *ev, short *item)
+{
+	ModalFilterUPP std;
+	Boolean done = false;
+
+	if (ev->what == updateEvt &&
+	    (WindowRef)ev->message != GetDialogWindow(d)) {
+		os9_dispatch_event(ev);
+		return false;
+	}
+	if (GetStdFilterProc(&std) == noErr)
+		done = InvokeModalFilterUPP(d, ev, item, std);
+	return done;
+}
+
+static void find_run(struct browser_window *bw)
+{
+	char utf8[256 * 3 + 1];
+	size_t n;
+
+	if (find_text[0] == 0)
+		return;
+	n = os9_macroman_to_utf8((const char *)find_text + 1, find_text[0],
+		utf8);
+	utf8[n] = '\0';
+	browser_window_search(bw, NULL, SEARCH_FLAG_FORWARDS |
+		SEARCH_FLAG_SHOWALL |
+		(find_case ? SEARCH_FLAG_CASE_SENSITIVE : 0), utf8);
+}
+
+static void find_dialog(struct browser_window *bw)
+{
+	DialogRef d = GetNewDialog(128, NULL, (WindowRef)-1);
+	ModalFilterUPP filter;
+	ControlRef c;
+	short item = 0;
+
+	if (d == NULL)
+		return;
+	SetDialogDefaultItem(d, FIND_OK);
+	SetDialogCancelItem(d, FIND_CANCEL);
+	GetDialogItemAsControl(d, FIND_TEXT, &c);
+	SetDialogItemText((Handle)c, find_text);
+	SelectDialogItemText(d, FIND_TEXT, 0, 32767);
+	GetDialogItemAsControl(d, FIND_CASE, &c);
+	SetControlValue(c, find_case);
+	ShowWindow(GetDialogWindow(d));
+	filter = NewModalFilterUPP(find_filter);
+	while (item != FIND_OK && item != FIND_CANCEL) {
+		ModalDialog(filter, &item);
+		if (item == FIND_CASE) {
+			GetDialogItemAsControl(d, FIND_CASE, &c);
+			SetControlValue(c, !GetControlValue(c));
+		}
+	}
+	DisposeModalFilterUPP(filter);
+	if (item == FIND_OK) {
+		GetDialogItemAsControl(d, FIND_TEXT, &c);
+		GetDialogItemText((Handle)c, find_text);
+		GetDialogItemAsControl(d, FIND_CASE, &c);
+		find_case = GetControlValue(c) != 0;
+	}
+	DisposeDialog(d);
+	if (item == FIND_OK)
+		find_run(bw);
 }
 
 static void menu_command(long mc)
@@ -207,6 +279,14 @@ static void menu_command(long mc)
 			break;
 		case EDIT_SELECT_ALL:
 			os9_window_edit(gw, OS9_EDIT_SELECT_ALL);
+			break;
+		case EDIT_FIND:
+			if (bw != NULL)
+				find_dialog(bw);
+			break;
+		case EDIT_FIND_AGAIN:
+			if (bw != NULL)
+				find_run(bw);
 			break;
 		}
 		break;
