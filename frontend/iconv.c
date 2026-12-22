@@ -24,11 +24,12 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "utils/log.h"
 #include "os9/os9.h"
 #include <iconv.h>
 
 struct os9_iconv {
-	TECObjectRef tec;
+	TECObjectRef tec;	/* NULL: same encoding, copy */
 };
 
 /* IANA name to Pascal string, without any //TRANSLIT or //IGNORE suffix */
@@ -53,6 +54,7 @@ iconv_t iconv_open(const char *tocode, const char *fromcode)
 	name_pstr(fromcode, fn);
 	if (TECGetTextEncodingFromInternetName(&to, tn) != noErr ||
 	    TECGetTextEncodingFromInternetName(&from, fn) != noErr) {
+		NSLOG(netsurf, INFO, "unknown encoding %s or %s", fromcode, tocode);
 		errno = EINVAL;
 		return (iconv_t)-1;
 	}
@@ -61,7 +63,11 @@ iconv_t iconv_open(const char *tocode, const char *fromcode)
 		errno = ENOMEM;
 		return (iconv_t)-1;
 	}
+	cd->tec = NULL;
+	if (to == from)
+		return cd;	/* TEC has no identity converter */
 	if (TECCreateConverter(&cd->tec, from, to) != noErr) {
+		NSLOG(netsurf, INFO, "no converter %s -> %s", fromcode, tocode);
 		free(cd);
 		errno = EINVAL;
 		return (iconv_t)-1;
@@ -79,6 +85,24 @@ size_t iconv(iconv_t vcd, char **inbuf, size_t *inbytesleft,
 	if (cd == NULL || cd == (iconv_t)-1) {
 		errno = EBADF;
 		return (size_t)-1;
+	}
+
+	if (cd->tec == NULL) {
+		size_t n;
+
+		if (inbuf == NULL || *inbuf == NULL)
+			return 0;
+		n = *inbytesleft < *outbytesleft ? *inbytesleft : *outbytesleft;
+		memcpy(*outbuf, *inbuf, n);
+		*inbuf += n;
+		*inbytesleft -= n;
+		*outbuf += n;
+		*outbytesleft -= n;
+		if (*inbytesleft != 0) {
+			errno = E2BIG;
+			return (size_t)-1;
+		}
+		return 0;
 	}
 
 	if (inbuf == NULL || *inbuf == NULL) {
@@ -123,7 +147,8 @@ int iconv_close(iconv_t vcd)
 
 	if (cd == NULL || cd == (iconv_t)-1)
 		return -1;
-	TECDisposeConverter(cd->tec);
+	if (cd->tec != NULL)
+		TECDisposeConverter(cd->tec);
 	free(cd);
 	return 0;
 }
