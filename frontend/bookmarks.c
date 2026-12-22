@@ -30,6 +30,8 @@
 #include "utils/nsurl.h"
 #include "desktop/hotlist.h"
 #include "netsurf/browser_window.h"
+#include "netsurf/mouse.h"
+#include "netsurf/plotters.h"
 
 #include "os9/os9.h"
 
@@ -38,7 +40,8 @@
 #define SUB_LAST 235
 #define MAX_DEPTH 16
 
-enum { BM_ADD = 1, BM_REMOVE, BM_FIXED = 3 };
+enum { BM_ADD = 1, BM_REMOVE, BM_MANAGE, BM_NEW_FOLDER, BM_RENAME,
+	BM_FIXED };
 
 struct entry {
 	short menu, item;
@@ -51,6 +54,7 @@ static short next_sub = SUB_FIRST;
 static MenuRef stack[MAX_DEPTH];
 static int depth;
 static bool ready;
+static struct os9_corewindow *manager;
 
 static void menu_title(const char *utf8, Str255 out)
 {
@@ -169,7 +173,8 @@ void os9_bookmarks_init(void)
 
 	if (m == NULL)
 		return;
-	AppendMenu(m, "\pAdd Bookmark/D;Remove Bookmark");
+	AppendMenu(m, "\pAdd Bookmark/D;Remove Bookmark;"
+		"Manage Bookmarks\311/B;New Folder;Rename");
 	InsertMenu(m, 0);
 	if (hotlist_init(BOOKMARKS_FILE, BOOKMARKS_FILE) != NSERROR_OK) {
 		NSLOG(netsurf, WARNING, "bookmarks: hotlist_init failed");
@@ -180,8 +185,63 @@ void os9_bookmarks_init(void)
 	rebuild();
 }
 
+/* Bookmark manager: the core hotlist treeview in a core window */
+
+static void mgr_redraw(struct os9_corewindow *cw, int x, int y,
+		struct rect *clip, const struct redraw_context *ctx)
+{
+	(void)cw;
+	hotlist_redraw(x, y, clip, ctx);
+}
+
+static void mgr_mouse(struct os9_corewindow *cw, browser_mouse_state st,
+		int x, int y)
+{
+	(void)cw;
+	hotlist_mouse_action(st, x, y);
+}
+
+static bool mgr_key(struct os9_corewindow *cw, uint32_t key)
+{
+	(void)cw;
+	return hotlist_keypress(key);
+}
+
+static void mgr_close(struct os9_corewindow *cw)
+{
+	hotlist_manager_fini();
+	os9_corewindow_destroy(cw);
+	manager = NULL;
+	rebuild();
+}
+
+static const struct os9_corewindow_ops mgr_ops = {
+	.redraw = mgr_redraw,
+	.mouse = mgr_mouse,
+	.key = mgr_key,
+	.close = mgr_close,
+};
+
+static void manage(void)
+{
+	if (manager != NULL) {
+		os9_corewindow_select(manager);
+		return;
+	}
+	manager = os9_corewindow_create("Bookmarks", 360, 420, &mgr_ops,
+		NULL);
+	if (manager == NULL)
+		return;
+	if (hotlist_manager_init(manager) != NSERROR_OK) {
+		os9_corewindow_destroy(manager);
+		manager = NULL;
+	}
+}
+
 void os9_bookmarks_fini(void)
 {
+	if (manager != NULL)
+		mgr_close(manager);
 	if (ready)
 		hotlist_fini();
 	ready = false;
@@ -195,6 +255,14 @@ void os9_bookmarks_adjust(struct browser_window *bw)
 
 	if (m == NULL || !ready)
 		return;
+	/* the manager may have moved, renamed or deleted entries */
+	if (manager != NULL)
+		rebuild();
+	if (manager != NULL && os9_corewindow_from_ref(FrontWindow()) ==
+			manager && hotlist_has_selection())
+		EnableMenuItem(m, BM_RENAME);
+	else
+		DisableMenuItem(m, BM_RENAME);
 	if (bw != NULL && browser_window_has_content(bw)) {
 		page = true;
 		have = hotlist_has_url(browser_window_access_url(bw));
@@ -222,6 +290,23 @@ bool os9_bookmarks_command(short menu, short item,
 		if (bw != NULL && hotlist_add_url(
 				browser_window_access_url(bw)) == NSERROR_OK)
 			rebuild();
+		return true;
+	}
+	if (menu == OS9_MENU_BOOKMARKS && item == BM_MANAGE) {
+		manage();
+		return true;
+	}
+	if (menu == OS9_MENU_BOOKMARKS && item == BM_NEW_FOLDER) {
+		manage();
+		if (hotlist_add_folder("New Folder", false, 0) == NSERROR_OK)
+			rebuild();
+		return true;
+	}
+	if (menu == OS9_MENU_BOOKMARKS && item == BM_RENAME) {
+		if (manager != NULL) {
+			hotlist_edit_selection();
+			os9_corewindow_update(manager);
+		}
 		return true;
 	}
 	if (menu == OS9_MENU_BOOKMARKS && item == BM_REMOVE) {

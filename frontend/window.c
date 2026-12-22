@@ -76,9 +76,16 @@ struct gui_window *os9_window_from_ref(WindowRef w)
 	return NULL;
 }
 
+/* Frontmost browser window, skipping bookmark and other core windows */
 struct gui_window *os9_window_front(void)
 {
-	return os9_window_from_ref(FrontWindow());
+	WindowRef w;
+	struct gui_window *gw;
+
+	for (w = FrontWindow(); w != NULL; w = GetNextWindow(w))
+		if ((gw = os9_window_from_ref(w)) != NULL)
+			return gw;
+	return NULL;
 }
 
 struct browser_window *os9_window_bw(struct gui_window *gw)
@@ -567,7 +574,7 @@ void os9_window_click(struct gui_window *gw, EventRecord *ev)
 	SetPort(old);
 }
 
-static uint32_t key_to_ns(EventRecord *ev)
+uint32_t os9_key_to_ns(EventRecord *ev)
 {
 	unsigned char ch = (unsigned char)(ev->message & charCodeMask);
 	unsigned char code = (unsigned char)((ev->message & keyCodeMask) >> 8);
@@ -610,7 +617,7 @@ void os9_window_key(struct gui_window *gw, EventRecord *ev)
 		return;
 	}
 
-	key = key_to_ns(ev);
+	key = os9_key_to_ns(ev);
 	if (key != 0 && browser_window_key_press(gw->bw, key))
 		return;
 

@@ -25,6 +25,7 @@
 
 #include <stdbool.h>
 #include <stddef.h>
+#include <stdint.h>
 
 /* MacTypes.h declares true and false as enumerators before C23 */
 #undef true
@@ -34,6 +35,7 @@
 #define false 0
 
 #include "utils/errors.h"
+#include "netsurf/mouse.h"
 
 struct browser_window;
 struct plot_font_style;
@@ -50,6 +52,34 @@ struct nsurl;
 nserror os9_launch_url(struct nsurl *url);
 void os9_ic_stop(void);
 void os9_dispatch_event(EventRecord *ev);
+
+/* corewindow.c: a scrolling window the core draws into */
+struct os9_corewindow;
+struct redraw_context;
+struct rect;
+struct os9_corewindow_ops {
+	void (*redraw)(struct os9_corewindow *cw, int x, int y,
+		struct rect *clip, const struct redraw_context *ctx);
+	void (*mouse)(struct os9_corewindow *cw, browser_mouse_state state,
+		int x, int y);
+	bool (*key)(struct os9_corewindow *cw, uint32_t key);
+	void (*close)(struct os9_corewindow *cw);
+};
+extern struct core_window_table *os9_core_window_table;
+struct os9_corewindow *os9_corewindow_create(const char *title,
+		short width, short height,
+		const struct os9_corewindow_ops *ops, void *pw);
+void os9_corewindow_destroy(struct os9_corewindow *cw);
+struct os9_corewindow *os9_corewindow_from_ref(WindowRef w);
+void *os9_corewindow_pw(struct os9_corewindow *cw);
+void os9_corewindow_select(struct os9_corewindow *cw);
+void os9_corewindow_update(struct os9_corewindow *cw);
+void os9_corewindow_click(struct os9_corewindow *cw, EventRecord *ev);
+void os9_corewindow_key(struct os9_corewindow *cw, EventRecord *ev);
+void os9_corewindow_resized(struct os9_corewindow *cw);
+void os9_corewindow_activate(struct os9_corewindow *cw, bool on);
+void os9_corewindow_close(struct os9_corewindow *cw);
+uint32_t os9_key_to_ns(EventRecord *ev);
 
 #define OS9_MENU_BOOKMARKS 132
 void os9_bookmarks_init(void);

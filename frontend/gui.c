@@ -306,7 +306,10 @@ static void menu_command(long mc)
 				os9_window_open_location(gw);
 			break;
 		case FILE_CLOSE:
-			if (gw != NULL)
+			if (os9_corewindow_from_ref(FrontWindow()) != NULL)
+				os9_corewindow_close(
+					os9_corewindow_from_ref(FrontWindow()));
+			else if (gw != NULL)
 				os9_window_close(gw);
 			break;
 		case FILE_QUIT:
@@ -380,6 +383,7 @@ static void handle_mouse_down(EventRecord *ev)
 	WindowRef w;
 	WindowPartCode part = FindWindow(ev->where, &w);
 	struct gui_window *gw = os9_window_from_ref(w);
+	struct os9_corewindow *cw = os9_corewindow_from_ref(w);
 	BitMap screen;
 	Rect limits;
 
@@ -395,11 +399,20 @@ static void handle_mouse_down(EventRecord *ev)
 	case inGoAway:
 		if (gw != NULL && TrackGoAway(w, ev->where))
 			os9_window_close(gw);
+		else if (cw != NULL && TrackGoAway(w, ev->where))
+			os9_corewindow_close(cw);
 		break;
 	case inGrow:
 		SetRect(&limits, 320, 200, 0x7FFF, 0x7FFF);
-		if (gw != NULL && ResizeWindow(w, ev->where, &limits, NULL))
-			os9_window_resized(gw);
+		if (cw != NULL)
+			SetRect(&limits, 160, 120, 0x7FFF, 0x7FFF);
+		if ((gw != NULL || cw != NULL) &&
+		    ResizeWindow(w, ev->where, &limits, NULL)) {
+			if (gw != NULL)
+				os9_window_resized(gw);
+			else
+				os9_corewindow_resized(cw);
+		}
 		break;
 	case inZoomIn:
 	case inZoomOut:
@@ -414,6 +427,8 @@ static void handle_mouse_down(EventRecord *ev)
 			SelectWindow(w);
 		else if (gw != NULL)
 			os9_window_click(gw, ev);
+		else if (cw != NULL)
+			os9_corewindow_click(cw, ev);
 		break;
 	}
 }
@@ -443,6 +458,9 @@ static void handle_event(EventRecord *ev)
 				adjust_menus();
 				menu_command(MenuEvent(ev));
 			}
+		} else if (os9_corewindow_from_ref(FrontWindow()) != NULL) {
+			os9_corewindow_key(
+				os9_corewindow_from_ref(FrontWindow()), ev);
 		} else if ((gw = os9_window_front()) != NULL) {
 			os9_window_key(gw, ev);
 		}
@@ -451,11 +469,18 @@ static void handle_event(EventRecord *ev)
 		gw = os9_window_from_ref((WindowRef)ev->message);
 		if (gw != NULL)
 			os9_window_update(gw);
+		else if (os9_corewindow_from_ref((WindowRef)ev->message))
+			os9_corewindow_update(os9_corewindow_from_ref(
+				(WindowRef)ev->message));
 		break;
 	case activateEvt:
 		gw = os9_window_from_ref((WindowRef)ev->message);
 		if (gw != NULL)
 			os9_window_activate(gw,
+				(ev->modifiers & activeFlag) != 0);
+		else if (os9_corewindow_from_ref((WindowRef)ev->message))
+			os9_corewindow_activate(os9_corewindow_from_ref(
+				(WindowRef)ev->message),
 				(ev->modifiers & activeFlag) != 0);
 		break;
 	case kHighLevelEvent:
@@ -545,6 +570,7 @@ int main(int argc, char **argv)
 		.clipboard = os9_clipboard_table,
 		.download = os9_download_table,
 		.search = &search_table,
+		.corewindow = os9_core_window_table,
 	};
 	char *log_argv[] = { "NetSurf", "-V", "NetSurf Log", NULL };
 	int log_argc = 3;
