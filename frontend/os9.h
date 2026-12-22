@@ -45,6 +45,11 @@ extern struct gui_bitmap_table *os9_bitmap_table;
 extern struct gui_layout_table *os9_layout_table;
 extern struct gui_utf8_table *os9_utf8_table;
 extern struct gui_clipboard_table *os9_clipboard_table;
+extern struct gui_download_table *os9_download_table;
+struct nsurl;
+nserror os9_launch_url(struct nsurl *url);
+void os9_ic_stop(void);
+void os9_dispatch_event(EventRecord *ev);
 extern const struct plotter_table os9_plotters;
 
 /* schedule.c */

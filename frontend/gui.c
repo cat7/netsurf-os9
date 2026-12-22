@@ -62,11 +62,13 @@ bool os9_quit;
 
 static void gui_quit(void)
 {
+	os9_ic_stop();
 }
 
 static struct gui_misc_table misc_table = {
 	.schedule = os9_schedule,
 	.quit = gui_quit,
+	.launch_url = os9_launch_url,
 };
 
 struct gui_misc_table *os9_misc_table = &misc_table;
@@ -282,6 +284,13 @@ static void handle_mouse_down(EventRecord *ev)
 	}
 }
 
+static void handle_event(EventRecord *ev);
+
+void os9_dispatch_event(EventRecord *ev)
+{
+	handle_event(ev);
+}
+
 static void handle_event(EventRecord *ev)
 {
 	struct gui_window *gw;
@@ -398,6 +407,7 @@ int main(int argc, char **argv)
 		.layout = os9_layout_table,
 		.utf8 = os9_utf8_table,
 		.clipboard = os9_clipboard_table,
+		.download = os9_download_table,
 	};
 	char *log_argv[] = { "NetSurf", "-V", "NetSurf Log", NULL };
 	int log_argc = 3;
