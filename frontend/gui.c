@@ -424,6 +424,11 @@ int main(int argc, char **argv)
 		return 1;
 	}
 	browser_set_dpi(96);
+	/* 32-bit GWorld byte order; CopyDeepMask takes straight alpha */
+	bitmap_set_format(&(bitmap_fmt_t) {
+		.layout = BITMAP_LAYOUT_A8R8G8B8,
+		.pma = false,
+	});
 	search_web_init(NULL);
 	os9_http_register();
 

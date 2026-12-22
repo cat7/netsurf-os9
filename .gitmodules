@@ -40,3 +40,9 @@
 [submodule "upstream/macTLS"]
 	path = upstream/macTLS
 	url = https://github.com/mplsllc/macTLS.git
+[submodule "upstream/libpng"]
+	path = upstream/libpng
+	url = https://github.com/pnggroup/libpng.git
+[submodule "upstream/libjpeg-turbo"]
+	path = upstream/libjpeg-turbo
+	url = https://github.com/libjpeg-turbo/libjpeg-turbo.git

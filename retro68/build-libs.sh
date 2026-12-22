@@ -13,9 +13,20 @@ JOBS=${JOBS:-3}
 
 CFLAGS_T="-mcpu=750 -O2 -ffunction-sections -fdata-sections -fno-strict-aliasing -Wno-error=incompatible-pointer-types -I$PREFIX/include -I$ROOT/retro68/include"
 
-LIBS="${*:-zlib macTLS libwapcaplet libparserutils libhubbub libdom libcss libnsutils libnslog libutf8proc libnsgif libnsbmp}"
+LIBS="${*:-zlib libpng libjpeg-turbo macTLS libwapcaplet libparserutils libhubbub libdom libcss libnsutils libnslog libutf8proc libnsgif libnsbmp}"
 
 mkdir -p "$PREFIX" "$SRC"
+
+# A static library built with CMake and Retro68's Carbon toolchain file
+build_cmake() {
+	cmake -S "$SRC/$lib" -B "$SRC/$lib/obj" \
+		-DCMAKE_TOOLCHAIN_FILE=/Retro68-build/toolchain/powerpc-apple-macos/cmake/retrocarbon.toolchain.cmake \
+		-DCMAKE_BUILD_TYPE=Release -DCMAKE_C_FLAGS="$CFLAGS_T" \
+		-DCMAKE_INSTALL_PREFIX="$PREFIX" -DCMAKE_INSTALL_LIBDIR=lib \
+		-DCMAKE_PREFIX_PATH="$PREFIX" "$@" >"$SRC/$lib.cmake.log"
+	cmake --build "$SRC/$lib/obj" -j"$JOBS" >"$SRC/$lib.build.log"
+	cmake --install "$SRC/$lib/obj" >/dev/null
+}
 
 # macTLS and its BearSSL: the sources its own build manifest lists, without
 # the shared-library wrapper and the Open Transport stubs
@@ -48,6 +59,19 @@ for lib in $LIBS; do
 		build_mactls
 		continue
 	fi
+	case $lib in
+	libpng)
+		build_cmake -DPNG_SHARED=OFF -DPNG_TESTS=OFF -DPNG_TOOLS=OFF \
+			-DPNG_FRAMEWORK=OFF -DZLIB_ROOT="$PREFIX"
+		# the pkg-config file names it png16
+		ln -sf liblibpng16_static.a "$PREFIX/lib/libpng16.a"
+		continue ;;
+	libjpeg-turbo)
+		build_cmake -DCMAKE_SYSTEM_PROCESSOR=powerpc \
+			-DENABLE_SHARED=OFF -DWITH_TURBOJPEG=OFF \
+			-DWITH_SIMD=OFF -DWITH_TOOLS=OFF -DWITH_TESTS=OFF
+		continue ;;
+	esac
 	if [ "$lib" = zlib ]; then
 		(cd "$SRC/zlib" &&
 		 CC="$TC/powerpc-apple-macos-gcc" AR="$TC/powerpc-apple-macos-ar" \
