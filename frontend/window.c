@@ -33,6 +33,7 @@
 #include "netsurf/plotters.h"
 #include "netsurf/keypress.h"
 #include "netsurf/mouse.h"
+#include "netsurf/form.h"
 #include "desktop/browser_history.h"
 #include "desktop/searchweb.h"
 
@@ -41,6 +42,7 @@
 #define TOOLBAR_H 34
 #define SCROLL_W 15
 #define DRAG_SLOP 4
+#define SELECT_MENU_ID 200
 
 extern Rect os9_plot_outer_clip;
 
@@ -55,6 +57,7 @@ struct gui_window {
 	int caret_x, caret_y, caret_h;	/* content coords; caret_h 0 = none */
 	bool loading;
 	bool url_focus;
+	Str255 status;			/* Mac Roman */
 };
 
 static struct gui_window *window_list;
@@ -127,6 +130,48 @@ static void set_pstr(Str255 out, const char *utf8)
 	free(mr);
 }
 
+/* Width of the status placard left of the horizontal scroll bar */
+static short status_width(struct gui_window *gw)
+{
+	Rect pr;
+
+	GetPortBounds(GetWindowPort(gw->win), &pr);
+	return (short)((pr.right - pr.left) * 2 / 5);
+}
+
+static void status_rect(struct gui_window *gw, Rect *r)
+{
+	Rect pr;
+
+	GetPortBounds(GetWindowPort(gw->win), &pr);
+	SetRect(r, pr.left - 1, pr.bottom - SCROLL_W, status_width(gw) + 1,
+		pr.bottom + 1);
+}
+
+static void draw_status(struct gui_window *gw)
+{
+	ThemeDrawState state = IsWindowHilited(gw->win) ?
+		kThemeStateActive : kThemeStateInactive;
+	Rect r, clip;
+	RgnHandle old_clip = NewRgn();
+	status_rect(gw, &r);
+	DrawThemePlacard(&r, state);
+	GetClip(old_clip);
+	clip = r;
+	InsetRect(&clip, 4, 1);
+	ClipRect(&clip);
+	TextFont(kFontIDGeneva);
+	TextSize(9);
+	TextFace(normal);
+	TextMode(srcOr);
+	MoveTo(clip.left, r.bottom - 5);
+	DrawString(gw->status);
+	SetClip(old_clip);
+	DisposeRgn(old_clip);
+	TextFont(0);
+	TextSize(0);
+}
+
 static void layout_controls(struct gui_window *gw)
 {
 	Rect pr;
@@ -135,8 +180,8 @@ static void layout_controls(struct gui_window *gw)
 	MoveControl(gw->vscroll, pr.right - SCROLL_W, pr.top + TOOLBAR_H - 1);
 	SizeControl(gw->vscroll, SCROLL_W + 1,
 		pr.bottom - pr.top - TOOLBAR_H - SCROLL_W + 3);
-	MoveControl(gw->hscroll, pr.left - 1, pr.bottom - SCROLL_W);
-	SizeControl(gw->hscroll, pr.right - pr.left - SCROLL_W + 2,
+	MoveControl(gw->hscroll, status_width(gw), pr.bottom - SCROLL_W);
+	SizeControl(gw->hscroll, pr.right - status_width(gw) - SCROLL_W + 1,
 		SCROLL_W + 1);
 	SizeControl(gw->url, pr.right - pr.left - 206 - 10, 16);
 }
@@ -330,6 +375,7 @@ static void draw_chrome(struct gui_window *gw)
 		kThemeStateActive : kThemeStateInactive);
 	DrawControls(gw->win);
 	DrawGrowIcon(gw->win);
+	draw_status(gw);
 }
 
 void os9_window_update(struct gui_window *gw)
@@ -584,6 +630,54 @@ void os9_window_key(struct gui_window *gw, EventRecord *ev)
 	}
 }
 
+/* Edit menu: the address field when it has the focus, else the page */
+void os9_window_edit(struct gui_window *gw, enum os9_edit op)
+{
+	static const uint32_t page_keys[] = {
+		[OS9_EDIT_CUT] = NS_KEY_CUT_SELECTION,
+		[OS9_EDIT_COPY] = NS_KEY_COPY_SELECTION,
+		[OS9_EDIT_PASTE] = NS_KEY_PASTE,
+		[OS9_EDIT_CLEAR] = NS_KEY_DELETE_LEFT,
+		[OS9_EDIT_SELECT_ALL] = NS_KEY_SELECT_ALL,
+	};
+	TEHandle te = NULL;
+	Size len;
+	GrafPtr old;
+
+	if (!gw->url_focus ||
+	    GetControlData(gw->url, kControlEditTextPart,
+			kControlEditTextTEHandleTag, sizeof(te), &te,
+			&len) != noErr || te == NULL) {
+		browser_window_key_press(gw->bw, page_keys[op]);
+		return;
+	}
+
+	GetPort(&old);
+	SetPortWindowPort(gw->win);
+	switch (op) {
+	case OS9_EDIT_CUT:
+		TECut(te);
+		TEToScrap();
+		break;
+	case OS9_EDIT_COPY:
+		TECopy(te);
+		TEToScrap();
+		break;
+	case OS9_EDIT_PASTE:
+		TEFromScrap();
+		TEPaste(te);
+		break;
+	case OS9_EDIT_CLEAR:
+		TEDelete(te);
+		break;
+	case OS9_EDIT_SELECT_ALL:
+		TESetSelect(0, 32767, te);
+		break;
+	}
+	Draw1Control(gw->url);
+	SetPort(old);
+}
+
 void os9_window_resized(struct gui_window *gw)
 {
 	GrafPtr old;
@@ -613,6 +707,8 @@ void os9_window_activate(struct gui_window *gw, bool active)
 	if (active)
 		update_buttons(gw);
 	SetRect(&tb, -1, -1, 0x7FFF, TOOLBAR_H);
+	InvalWindowRect(gw->win, &tb);
+	status_rect(gw, &tb);
 	InvalWindowRect(gw->win, &tb);
 }
 
@@ -883,6 +979,67 @@ static void gui_window_place_caret(struct gui_window *gw, int x, int y,
 	invalidate_content(gw, &r);
 }
 
+static void gui_window_set_status(struct gui_window *gw, const char *text)
+{
+	GrafPtr old;
+	Str255 s;
+
+	set_pstr(s, text != NULL ? text : "");
+	if (memcmp(s, gw->status, s[0] + 1) == 0)
+		return;
+	memcpy(gw->status, s, s[0] + 1);
+	GetPort(&old);
+	SetPortWindowPort(gw->win);
+	draw_status(gw);
+	SetPort(old);
+}
+
+/* Pop up the options of a <select> at the mouse */
+static void gui_window_select_menu(struct gui_window *gw,
+		struct form_control *control)
+{
+	struct form_option *opt;
+	MenuRef menu;
+	Str255 s;
+	Point where;
+	short item = 0, checked = 1, count = 0;
+	long choice;
+
+	(void)gw;
+	menu = NewMenu(SELECT_MENU_ID, "\p");
+	if (menu == NULL)
+		return;
+	while ((opt = form_select_get_option(control, count)) != NULL &&
+			count < 500) {
+		set_pstr(s, opt->text != NULL ? opt->text : "");
+		if (s[0] == 0) {
+			s[0] = 1;
+			s[1] = ' ';
+		}
+		/* add a placeholder, then set the text: no metacharacters */
+		AppendMenu(menu, "\px");
+		SetMenuItemText(menu, (short)(count + 1), s);
+		if (opt->selected) {
+			CheckMenuItem(menu, (short)(count + 1), true);
+			if (item == 0)
+				checked = (short)(count + 1);
+			item = 1;
+		}
+		count++;
+	}
+	if (count == 0) {
+		DisposeMenu(menu);
+		return;
+	}
+	InsertMenu(menu, -1);
+	GetGlobalMouse(&where);
+	choice = PopUpMenuSelect(menu, where.v, where.h, checked);
+	DeleteMenu(SELECT_MENU_ID);
+	DisposeMenu(menu);
+	if (HiWord(choice) != 0 && LoWord(choice) > 0)
+		form_select_process_selection(control, LoWord(choice) - 1);
+}
+
 static struct gui_window_table window_table = {
 	.create = gui_window_create,
 	.destroy = gui_window_destroy,
@@ -894,6 +1051,8 @@ static struct gui_window_table window_table = {
 	.set_title = gui_window_set_title,
 	.set_url = gui_window_set_url,
 	.set_pointer = gui_window_set_pointer,
+	.set_status = gui_window_set_status,
+	.create_form_select_menu = gui_window_select_menu,
 	.place_caret = gui_window_place_caret,
 };
 

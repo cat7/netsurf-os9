@@ -25,7 +25,7 @@ OS9_RES := default.css=resources/default.css \
 	Messages=$(MESSAGES_TARGET)/en/Messages
 
 S_FRONTEND := gui.c window.c plotters.c layout.c bitmap.c schedule.c \
-	fetch.c http.c iconv.c macroman.c resources.c posix.c
+	fetch.c http.c clipboard.c iconv.c macroman.c resources.c posix.c
 
 $(OBJROOT)/resources_data.c: $(MESSAGES_TARGET)/en/Messages \
 		$(foreach r,$(OS9_RES),$(lastword $(subst =, ,$(r)))) frontends/os9/res-inline.pl

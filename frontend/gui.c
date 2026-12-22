@@ -188,20 +188,23 @@ static void menu_command(long mc)
 		}
 		break;
 	case MENU_EDIT:
-		if (bw == NULL)
+		if (gw == NULL)
 			break;
 		switch (item) {
 		case EDIT_COPY:
-			browser_window_key_press(bw, NS_KEY_COPY_SELECTION);
+			os9_window_edit(gw, OS9_EDIT_COPY);
 			break;
 		case EDIT_CUT:
-			browser_window_key_press(bw, NS_KEY_CUT_SELECTION);
+			os9_window_edit(gw, OS9_EDIT_CUT);
 			break;
 		case EDIT_PASTE:
-			browser_window_key_press(bw, NS_KEY_PASTE);
+			os9_window_edit(gw, OS9_EDIT_PASTE);
+			break;
+		case EDIT_CLEAR:
+			os9_window_edit(gw, OS9_EDIT_CLEAR);
 			break;
 		case EDIT_SELECT_ALL:
-			browser_window_key_press(bw, NS_KEY_SELECT_ALL);
+			os9_window_edit(gw, OS9_EDIT_SELECT_ALL);
 			break;
 		}
 		break;
@@ -394,6 +397,7 @@ int main(int argc, char **argv)
 		.bitmap = os9_bitmap_table,
 		.layout = os9_layout_table,
 		.utf8 = os9_utf8_table,
+		.clipboard = os9_clipboard_table,
 	};
 	char *log_argv[] = { "NetSurf", "-V", "NetSurf Log", NULL };
 	int log_argc = 3;

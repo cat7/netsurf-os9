@@ -44,6 +44,7 @@ extern struct gui_fetch_table *os9_fetch_table;
 extern struct gui_bitmap_table *os9_bitmap_table;
 extern struct gui_layout_table *os9_layout_table;
 extern struct gui_utf8_table *os9_utf8_table;
+extern struct gui_clipboard_table *os9_clipboard_table;
 extern const struct plotter_table os9_plotters;
 
 /* schedule.c */
@@ -63,6 +64,9 @@ void os9_window_open_location(struct gui_window *gw);
 struct gui_window *os9_window_front(void);
 void os9_window_mouse_track(void);
 struct browser_window *os9_window_bw(struct gui_window *gw);
+enum os9_edit { OS9_EDIT_CUT, OS9_EDIT_COPY, OS9_EDIT_PASTE, OS9_EDIT_CLEAR,
+	OS9_EDIT_SELECT_ALL };
+void os9_window_edit(struct gui_window *gw, enum os9_edit op);
 
 /* macroman.c: UTF-8 <-> Mac Roman. offsets[i] is the UTF-8 byte offset
  * of Mac Roman character i (offsets[n] == utf8 length). */
