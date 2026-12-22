@@ -259,11 +259,33 @@ static void find_dialog(struct gui_window *gw, struct browser_window *bw)
 		find_run(gw, bw);
 }
 
+static void adjust_menus(void)
+{
+	struct gui_window *gw = os9_window_front();
+
+	os9_bookmarks_adjust(gw != NULL ? os9_window_bw(gw) : NULL);
+}
+
 static void menu_command(long mc)
 {
 	short menu = HiWord(mc), item = LoWord(mc);
 	struct gui_window *gw = os9_window_front();
 	struct browser_window *bw = gw != NULL ? os9_window_bw(gw) : NULL;
+	nsurl *open;
+
+	if (menu != 0 && os9_bookmarks_command(menu, item, bw, &open)) {
+		if (open != NULL) {
+			if (bw != NULL)
+				browser_window_navigate(bw, open, NULL,
+					BW_NAVIGATE_HISTORY, NULL, NULL, NULL);
+			else
+				browser_window_create(BW_CREATE_HISTORY, open,
+					NULL, NULL, NULL);
+			nsurl_unref(open);
+		}
+		HiliteMenu(0);
+		return;
+	}
 
 	switch (menu) {
 	case MENU_APPLE:
@@ -363,6 +385,7 @@ static void handle_mouse_down(EventRecord *ev)
 
 	switch (part) {
 	case inMenuBar:
+		adjust_menus();
 		menu_command(MenuSelect(ev->where));
 		break;
 	case inDrag:
@@ -416,8 +439,10 @@ static void handle_event(EventRecord *ev)
 	case keyDown:
 	case autoKey:
 		if (ev->modifiers & cmdKey) {
-			if (ev->what == keyDown)
+			if (ev->what == keyDown) {
+				adjust_menus();
 				menu_command(MenuEvent(ev));
+			}
 		} else if ((gw = os9_window_front()) != NULL) {
 			os9_window_key(gw, ev);
 		}
@@ -558,6 +583,8 @@ int main(int argc, char **argv)
 	});
 	search_web_init(NULL);
 	os9_http_register();
+	os9_bookmarks_init();
+	DrawMenuBar();
 
 	new_window(nsoption_charp(homepage_url));
 
@@ -577,6 +604,7 @@ int main(int argc, char **argv)
 		}
 	}
 
+	os9_bookmarks_fini();
 	netsurf_exit();
 	os9_http_finalise();
 	nslog_finalise();

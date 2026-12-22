@@ -50,6 +50,13 @@ struct nsurl;
 nserror os9_launch_url(struct nsurl *url);
 void os9_ic_stop(void);
 void os9_dispatch_event(EventRecord *ev);
+
+#define OS9_MENU_BOOKMARKS 132
+void os9_bookmarks_init(void);
+void os9_bookmarks_fini(void);
+void os9_bookmarks_adjust(struct browser_window *bw);
+bool os9_bookmarks_command(short menu, short item,
+		struct browser_window *bw, struct nsurl **open);
 extern const struct plotter_table os9_plotters;
 
 /* schedule.c */
