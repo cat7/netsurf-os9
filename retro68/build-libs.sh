@@ -1,0 +1,39 @@
+#!/bin/sh
+# Build the NetSurf libraries for PowerPC Mac OS with Retro68, using
+# NetSurf's own build system. Run inside the Retro68 container from the
+# repository root. Output: build/prefix/{include,lib}.
+set -e
+
+ROOT=$(pwd)
+TC=/Retro68-build/toolchain/bin
+OUT=$ROOT/build
+PREFIX=$OUT/prefix
+SRC=$OUT/src
+JOBS=${JOBS:-3}
+
+CFLAGS_T="-mcpu=750 -O2 -ffunction-sections -fdata-sections -fno-strict-aliasing -Wno-error=incompatible-pointer-types -I$PREFIX/include -I$ROOT/retro68/include"
+
+LIBS="${*:-libwapcaplet libparserutils libhubbub libdom libcss libnsutils libnslog libutf8proc libnsgif libnsbmp}"
+
+mkdir -p "$PREFIX" "$SRC"
+for lib in $LIBS; do
+	echo "=== $lib"
+	rm -rf "$SRC/$lib"
+	cp -r "$ROOT/upstream/$lib" "$SRC/$lib"
+	for p in "$ROOT"/patches/"$lib"/*.patch; do
+		[ -f "$p" ] && patch -s -d "$SRC/$lib" -p1 < "$p"
+	done
+	EXTRA=
+	case $lib in
+	libdom) EXTRA="WITH_EXPAT_BINDING=no" ;;	# XML binding only needed for SVG
+	esac
+	CFLAGS="$CFLAGS_T" make -C "$SRC/$lib" -j"$JOBS" \
+		NSSHARED="$ROOT/upstream/buildsystem" \
+		HOST=powerpc-apple-macos BUILD_CC=gcc \
+		CC="$TC/powerpc-apple-macos-gcc" AR="$TC/powerpc-apple-macos-ar" \
+		PREFIX="$PREFIX" COMPONENT_TYPE=lib-static \
+		PKG_CONFIG_PATH="$PREFIX/lib/pkgconfig" \
+		PKGCONFIG="env PKG_CONFIG_LIBDIR=$PREFIX/lib/pkgconfig pkg-config" \
+		Q=@ VQ=@ \
+		$EXTRA install
+done
