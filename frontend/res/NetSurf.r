@@ -31,7 +31,7 @@ resource 'SIZE' (-1) {
 	isHighLevelEventAware,
 	onlyLocalHLEvents,
 	notStationeryAware,
-	useTextEditServices,
+	dontUseTextEditServices,
 	reserved,
 	reserved,
 	reserved,
