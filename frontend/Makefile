@@ -7,7 +7,7 @@ CFLAGS += -std=gnu99 -Dnsos9 -DTARGET_API_MAC_CARBON=1 -DPATH_MAX=1024 \
 	-Wno-error=incompatible-pointer-types \
 	-Ifrontends/os9/include
 
-LDFLAGS += -carbon -Wl,-gc-sections -lm
+LDFLAGS += -carbon -Wl,-gc-sections -lmactls -lm
 
 # The filter and target for split messages
 MESSAGES_FILTER=any
@@ -25,7 +25,7 @@ OS9_RES := default.css=resources/default.css \
 	Messages=$(MESSAGES_TARGET)/en/Messages
 
 S_FRONTEND := gui.c window.c plotters.c layout.c bitmap.c schedule.c \
-	fetch.c iconv.c macroman.c resources.c posix.c
+	fetch.c http.c iconv.c macroman.c resources.c posix.c
 
 $(OBJROOT)/resources_data.c: $(MESSAGES_TARGET)/en/Messages \
 		$(foreach r,$(OS9_RES),$(lastword $(subst =, ,$(r)))) frontends/os9/res-inline.pl

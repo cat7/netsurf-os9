@@ -24,4 +24,4 @@ The application is written to `build/NetSurf.bin` (MacBinary),
 ## Status
 
 Pages are laid out and drawn with QuickDraw; built-in pages (about:,
-resource:) work. There is no network fetcher yet, and no JavaScript.
+resource:) work, and http and https are fetched over Open Transport with TLS from macTLS (BearSSL). There is no JavaScript.

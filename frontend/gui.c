@@ -283,6 +283,9 @@ static void handle_event(EventRecord *ev)
 {
 	struct gui_window *gw;
 
+	if (ev->what != nullEvent)
+		OSTLS_StirEntropy(ev, sizeof(*ev));
+
 	switch (ev->what) {
 	case mouseDown:
 		handle_mouse_down(ev);
@@ -422,6 +425,7 @@ int main(int argc, char **argv)
 	}
 	browser_set_dpi(96);
 	search_web_init(NULL);
+	os9_http_register();
 
 	new_window(nsoption_charp(homepage_url));
 
@@ -436,6 +440,7 @@ int main(int argc, char **argv)
 	}
 
 	netsurf_exit();
+	os9_http_finalise();
 	nslog_finalise();
 	return 0;
 }

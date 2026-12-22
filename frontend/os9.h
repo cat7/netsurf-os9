@@ -71,6 +71,11 @@ size_t os9_utf8_to_macroman(const char *s, size_t len, char *out,
 size_t os9_macroman_to_utf8(const char *s, size_t len, char *out);
 unsigned long os9_macroman_to_unicode(unsigned char c);
 
+/* http.c */
+nserror os9_http_register(void);
+void os9_http_finalise(void);
+void OSTLS_StirEntropy(const void *data, unsigned long len);
+
 /* layout.c */
 void os9_font_set(const struct plot_font_style *fstyle);
 

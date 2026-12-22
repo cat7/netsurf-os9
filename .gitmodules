@@ -37,3 +37,6 @@
 [submodule "upstream/zlib"]
 	path = upstream/zlib
 	url = https://github.com/madler/zlib.git
+[submodule "upstream/macTLS"]
+	path = upstream/macTLS
+	url = https://github.com/mplsllc/macTLS.git
