@@ -89,22 +89,72 @@ static void file_name(const char *utf8, Str255 out)
 	free(mr);
 }
 
+/* Used when Internet Config has no mapping for the extension */
+static const struct {
+	const char *ext;
+	OSType type, creator;
+} known[] = {
+	{ ".sit", 'SIT!', 'SITx' }, { ".sitx", 'SITX', 'SITx' },
+	{ ".hqx", 'TEXT', 'SITx' }, { ".bin", 'BINA', 'SITx' },
+	{ ".cpt", 'PACT', 'SITx' }, { ".sea", 'APPL', '\?\?\?\?' },
+	{ ".zip", 'ZIP ', 'SITx' }, { ".gz", 'Gzip', 'SITx' },
+	{ ".tar", 'TARF', 'SITx' }, { ".img", 'rohd', 'ddsk' },
+	{ ".dsk", 'dImg', 'dCpy' }, { ".smi", 'APPL', 'oneb' },
+	{ ".iso", 'rodh', 'ddsk' }, { ".toast", 'CDr3', 'TOAS' },
+	{ ".txt", 'TEXT', 'ttxt' }, { ".pdf", 'PDF ', 'CARO' },
+	{ ".gif", 'GIFf', 'ogle' }, { ".jpg", 'JPEG', 'ogle' },
+	{ ".jpeg", 'JPEG', 'ogle' }, { ".png", 'PNGf', 'ogle' },
+	{ ".html", 'TEXT', 'NSos' }, { ".htm", 'TEXT', 'NSos' },
+	{ ".mp3", 'MPG3', 'TVOD' }, { ".mov", 'MooV', 'TVOD' },
+};
+
+static bool ext_is(ConstStr255Param name, const char *ext)
+{
+	size_t n = strlen(ext), i;
+
+	if (name[0] < n)
+		return false;
+	for (i = 0; i < n; i++) {
+		char c = (char)name[name[0] - n + 1 + i];
+		if (c >= 'A' && c <= 'Z')
+			c += 'a' - 'A';
+		if (c != ext[i])
+			return false;
+	}
+	return true;
+}
+
 static void file_type(ConstStr255Param name, const char *mime,
 		OSType *type, OSType *creator)
 {
 	ICMapEntry entry;
+	OSStatus err = -1;
+	size_t i;
 
 	*type = 'BINA';
 	*creator = '\?\?\?\?';
-	if (ic_start() && ICMapFilename(ic, name, &entry) == noErr) {
+	if (ic_start())
+		err = ICMapFilename(ic, name, &entry);
+	if (err == noErr && entry.fileType != 0) {
 		*type = entry.fileType;
 		*creator = entry.fileCreator;
-		return;
+	} else {
+		for (i = 0; i < sizeof(known) / sizeof(known[0]); i++) {
+			if (ext_is(name, known[i].ext)) {
+				*type = known[i].type;
+				*creator = known[i].creator;
+				break;
+			}
+		}
+		if (i == sizeof(known) / sizeof(known[0]) && mime != NULL &&
+		    strncmp(mime, "text/", 5) == 0) {
+			*type = 'TEXT';
+			*creator = 'ttxt';
+		}
 	}
-	if (mime != NULL && strncmp(mime, "text/", 5) == 0) {
-		*type = 'TEXT';
-		*creator = 'ttxt';
-	}
+	NSLOG(netsurf, INFO, "download: %.*s mime %s ic %d -> %.4s/%.4s",
+		name[0], (const char *)name + 1, mime ? mime : "-", (int)err,
+		(const char *)type, (const char *)creator);
 }
 
 /* Keep windows drawn behind the dialog */
