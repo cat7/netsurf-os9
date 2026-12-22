@@ -25,7 +25,6 @@ struct bitmap {
 	bool opaque;
 	unsigned char *pixels;	/* A8R8G8B8, not premultiplied */
 	GWorldPtr world;	/* wraps pixels */
-	GWorldPtr mask;		/* 8-bit grey alpha mask, or NULL */
 };
 
 #endif

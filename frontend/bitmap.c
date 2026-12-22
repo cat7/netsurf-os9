@@ -17,9 +17,8 @@
  */
 
 /** \file
- * Bitmaps: 32-bit A8R8G8B8 buffers wrapped in a GWorld for CopyBits.
- * A bitmap with transparency also gets an 8-bit grey mask for
- * CopyDeepMask (black = source, white = destination).
+ * Bitmaps: 32-bit A8R8G8B8 buffers (straight alpha) wrapped in a GWorld
+ * so opaque ones can be drawn with CopyBits.
  */
 
 #include <stdbool.h>
@@ -68,8 +67,6 @@ static void bitmap_destroy(void *vb)
 
 	if (b == NULL)
 		return;
-	if (b->mask != NULL)
-		DisposeGWorld(b->mask);
 	DisposeGWorld(b->world);
 	free(b->pixels);
 	free(b);
@@ -105,55 +102,10 @@ static int bitmap_get_height(void *vb)
 	return ((struct bitmap *)vb)->height;
 }
 
-/* Rebuild the alpha mask after the pixels changed. */
+/* Translucent bitmaps are blended by the plotter; nothing to prepare. */
 static void bitmap_modified(void *vb)
 {
-	struct bitmap *b = vb;
-	PixMapHandle pm;
-	unsigned char *mrow, *src;
-	long mstride;
-	int x, y;
-	bool any = false;
-
-	if (b->opaque) {
-		if (b->mask != NULL) {
-			DisposeGWorld(b->mask);
-			b->mask = NULL;
-		}
-		return;
-	}
-
-	for (y = 0; y < b->height && !any; y++) {
-		src = b->pixels + y * b->rowstride;
-		for (x = 0; x < b->width; x++)
-			if (src[x * 4] != 0xFF) { any = true; break; }
-	}
-	if (!any) {
-		b->opaque = true;
-		bitmap_modified(b);
-		return;
-	}
-
-	if (b->mask == NULL) {
-		Rect r;
-		SetRect(&r, 0, 0, b->width, b->height);
-		/* depth 40: 8-bit greyscale */
-		if (NewGWorld(&b->mask, 40, &r, NULL, NULL, 0) != noErr) {
-			b->mask = NULL;
-			return;
-		}
-	}
-	pm = GetGWorldPixMap(b->mask);
-	LockPixels(pm);
-	mrow = (unsigned char *)GetPixBaseAddr(pm);
-	mstride = GetPixRowBytes(pm);
-	for (y = 0; y < b->height; y++) {
-		src = b->pixels + y * b->rowstride;
-		for (x = 0; x < b->width; x++)
-			mrow[x] = (unsigned char)(0xFF - src[x * 4]);
-		mrow += mstride;
-	}
-	UnlockPixels(pm);
+	(void)vb;
 }
 
 static nserror bitmap_render(struct bitmap *bitmap, struct hlcache_handle *content)

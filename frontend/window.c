@@ -208,11 +208,15 @@ static void scroll_to(struct gui_window *gw, int x, int y)
 	GetPort(&old);
 	SetPortWindowPort(gw->win);
 	content_rect(gw, &cr);
-	if (abs(dx) < cr.right - cr.left && abs(dy) < cr.bottom - cr.top)
-		ScrollWindowRect(gw->win, &cr, (short)dx, (short)dy,
-			kScrollWindowInvalidate, NULL);
-	else
+	if (abs(dx) < cr.right - cr.left && abs(dy) < cr.bottom - cr.top) {
+		/* moves only the bits inside cr; the rest is repainted */
+		RgnHandle exposed = NewRgn();
+		ScrollRect(&cr, (short)dx, (short)dy, exposed);
+		InvalWindowRgn(gw->win, exposed);
+		DisposeRgn(exposed);
+	} else {
 		InvalWindowRect(gw->win, &cr);
+	}
 	SetPort(old);
 	os9_window_update(gw);
 }
@@ -260,12 +264,12 @@ static void redraw_rect(struct gui_window *gw, const Rect *r)
 	content_rect(gw, &cr);
 	OffsetRect(&cr, -cr.left, -cr.top);
 	if (gw->off == NULL) {
-		if (NewGWorld(&gw->off, 0, &cr, NULL, NULL, 0) != noErr)
+		if (NewGWorld(&gw->off, 32, &cr, NULL, NULL, 0) != noErr)
 			gw->off = NULL;
 	} else {
 		GetPortBounds(gw->off, &gr);
 		if (gr.right != cr.right || gr.bottom != cr.bottom)
-			UpdateGWorld(&gw->off, 0, &cr, NULL, NULL, 0);
+			UpdateGWorld(&gw->off, 32, &cr, NULL, NULL, 0);
 	}
 	if (gw->off == NULL)
 		return;

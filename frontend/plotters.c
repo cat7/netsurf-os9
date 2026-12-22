@@ -245,6 +245,63 @@ static nserror plot_path(const struct redraw_context *ctx,
 	return NSERROR_OK;
 }
 
+/* Blend a translucent bitmap into the current 32-bit port, scaling to dst
+ * (nearest neighbour). Returns false if the port is not 32-bit. */
+static bool blend_bitmap(struct bitmap *b, const Rect *dst)
+{
+	CGrafPtr port;
+	GDHandle dev;
+	PixMapHandle pm;
+	RgnHandle clip_rgn;
+	Rect clip, bounds, r;
+	unsigned char *base, *d;
+	const unsigned char *s, *srow;
+	long rowbytes;
+	int dw = dst->right - dst->left, dh = dst->bottom - dst->top;
+	int x, y, sx, sy, a, i;
+
+	GetGWorld(&port, &dev);
+	pm = GetPortPixMap(port);
+	if (GetPixDepth(pm) != 32)
+		return false;
+
+	clip_rgn = NewRgn();
+	GetPortClipRegion(port, clip_rgn);
+	GetRegionBounds(clip_rgn, &clip);
+	DisposeRgn(clip_rgn);
+	GetPixBounds(pm, &bounds);
+	SectRect(dst, &clip, &r);
+	SectRect(&r, &bounds, &r);
+	if (EmptyRect(&r))
+		return true;
+
+	base = (unsigned char *)GetPixBaseAddr(pm);
+	rowbytes = GetPixRowBytes(pm);
+	for (y = r.top; y < r.bottom; y++) {
+		sy = (int)((long)(y - dst->top) * b->height / dh);
+		srow = b->pixels + (size_t)sy * b->rowstride;
+		d = base + (long)(y - bounds.top) * rowbytes +
+			(long)(r.left - bounds.left) * 4;
+		for (x = r.left; x < r.right; x++, d += 4) {
+			sx = (int)((long)(x - dst->left) * b->width / dw);
+			s = srow + sx * 4;
+			a = s[0];
+			if (a == 0)
+				continue;
+			if (a == 255) {
+				d[1] = s[1];
+				d[2] = s[2];
+				d[3] = s[3];
+				continue;
+			}
+			for (i = 1; i < 4; i++)
+				d[i] = (unsigned char)((s[i] * a +
+					d[i] * (255 - a) + 127) / 255);
+		}
+	}
+	return true;
+}
+
 static void draw_bitmap(struct bitmap *b, const Rect *dst)
 {
 	CGrafPtr port;
@@ -252,20 +309,17 @@ static void draw_bitmap(struct bitmap *b, const Rect *dst)
 	RGBColor black = { 0, 0, 0 }, white = { 0xFFFF, 0xFFFF, 0xFFFF };
 	Rect src;
 
+	if (dst->right <= dst->left || dst->bottom <= dst->top)
+		return;
+	if (!b->opaque && blend_bitmap(b, dst))
+		return;
 	GetGWorld(&port, &dev);
 	RGBForeColor(&black);
 	RGBBackColor(&white);
 	SetRect(&src, 0, 0, b->width, b->height);
-	if (b->mask != NULL) {
-		CopyDeepMask(GetPortBitMapForCopyBits(b->world),
-			GetPortBitMapForCopyBits(b->mask),
-			GetPortBitMapForCopyBits(port),
-			&src, &src, dst, srcCopy | ditherCopy, NULL);
-	} else {
-		CopyBits(GetPortBitMapForCopyBits(b->world),
-			GetPortBitMapForCopyBits(port),
-			&src, dst, srcCopy | ditherCopy, NULL);
-	}
+	CopyBits(GetPortBitMapForCopyBits(b->world),
+		GetPortBitMapForCopyBits(port),
+		&src, dst, srcCopy, NULL);
 }
 
 static nserror plot_bitmap(const struct redraw_context *ctx,
